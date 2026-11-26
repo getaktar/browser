@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Aktar</title>
+<link rel="stylesheet" href="style.css" />
+<style>
+  main { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  details { margin-top: 16px; }
+  details summary { cursor: pointer; font-weight: 600; margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Aktar</h1>
+  <p class="muted" data-t="Upload images, files and screenshots to your own S3, Cloudflare R2 or Backblaze B2 bucket."></p>
+
+  <section class="card" id="upload">
+    <h2 data-t="Upload files"></h2>
+    <div class="drop" id="drop">
+      <p data-t="Drop files here, paste with Ctrl+V or ⌘V, or"></p>
+      <button id="pick" data-t="Choose Files…"></button>
+      <input type="file" id="files" multiple class="hidden" />
+    </div>
+    <div class="status" id="upload-status"></div>
+    <ul class="list" id="upload-results"></ul>
+  </section>
+
+  <section class="card">
+    <h2 data-t="Destinations"></h2>
+    <ul class="list" id="destinations"></ul>
+    <div class="status" id="destination-status"></div>
+
+    <details id="transfer-box">
+      <summary data-t="Add from an Aktar app"></summary>
+      <p class="muted" data-t="In Aktar on your Mac, PC or phone, open the destination, choose Share and copy the transfer link."></p>
+      <label for="transfer-link" data-t="Transfer link"></label>
+      <textarea id="transfer-link" rows="3" placeholder="aktar://import#…"></textarea>
+      <label for="transfer-code" data-t="Code"></label>
+      <input id="transfer-code" placeholder="XXXX-XXXX-XXXX" autocomplete="off" />
+      <div class="row" style="margin-top: 12px">
+        <button class="primary" id="transfer-open" data-t="Open"></button>
+      </div>
+      <div class="row hidden" id="transfer-confirm" style="margin-top: 12px">
+        <span id="transfer-summary" class="grow"></span>
+        <button class="primary" id="transfer-allow" data-t="Allow Access and Add"></button>
+      </div>
+    </details>
+
+    <details id="manual-box">
+      <summary data-t="Add manually"></summary>
+      <div class="grid">
+        <div>
+          <label for="m-preset" data-t="Storage provider"></label>
+          <select id="m-preset"></select>
+        </div>
+        <div id="m-account-row">
+          <label for="m-account" data-t="Cloudflare account ID"></label>
+          <input id="m-account" autocomplete="off" />
+        </div>
+        <div id="m-endpoint-row">
+          <label for="m-endpoint" data-t="Endpoint URL"></label>
+          <input id="m-endpoint" placeholder="https://s3.us-east-1.amazonaws.com" autocomplete="off" />
+        </div>
+        <div id="m-region-row">
+          <label for="m-region" data-t="Region"></label>
+          <input id="m-region" autocomplete="off" />
+        </div>
+        <div>
+          <label for="m-bucket" data-t="Bucket"></label>
+          <input id="m-bucket" autocomplete="off" />
+        </div>
+        <div>
+          <label for="m-public" data-t="Public URL the links start with"></label>
+          <input id="m-public" placeholder="https://files.example.com" autocomplete="off" />
+        </div>
+        <div>
+          <label for="m-key" data-t="Access Key ID"></label>
+          <input id="m-key" autocomplete="off" />
+        </div>
+        <div>
+          <label for="m-secret" data-t="Secret Access Key"></label>
+          <input id="m-secret" type="password" autocomplete="off" />
+        </div>
+      </div>
+      <div class="row" style="margin-top: 12px">
+        <button class="primary" id="manual-save" data-t="Allow Access, Test and Add"></button>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2 data-t="Images from any site"></h2>
+    <p class="muted" data-t="Right-click an image to upload it. Aktar asks for each site the first time. Allow all sites to skip that question."></p>
+    <div class="row">
+      <button id="all-sites"></button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-t="Recent uploads"></h2>
+    <ul class="list" id="recent"></ul>
+  </section>
+
+  <p class="muted" data-t="Keys stay in this browser’s local extension storage. They’re never synced, and Aktar has no server: files go straight to your bucket."></p>
+</main>
+<script src="options.js"></script>
+</body>
+</html>

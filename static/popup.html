@@ -1,0 +1,34 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="style.css" />
+<style>
+  body { width: 340px; padding: 14px; }
+  .actions { display: grid; gap: 8px; margin: 12px 0; }
+  .actions button { justify-content: center; }
+</style>
+</head>
+<body>
+  <div class="row" style="justify-content: space-between">
+    <strong>Aktar</strong>
+    <a href="#" id="options" class="muted" data-t="Options"></a>
+  </div>
+  <div id="empty" class="hidden" style="margin-top: 12px">
+    <p data-t="Add a destination to start uploading."></p>
+    <button class="primary" id="setup" data-t="Add a Destination"></button>
+  </div>
+  <div id="ready" class="hidden">
+    <label for="destination" data-t="Uploads go to"></label>
+    <select id="destination"></select>
+    <div class="actions">
+      <button class="primary" id="capture" data-t="Capture Visible Area"></button>
+      <button id="upload" data-t="Upload Files…"></button>
+    </div>
+    <div class="status" id="status"></div>
+    <h2 data-t="Recent uploads"></h2>
+    <ul class="list" id="recent"></ul>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

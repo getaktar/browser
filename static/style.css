@@ -1,0 +1,55 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #16181d;
+  --muted: #5d6370;
+  --line: #e3e5ea;
+  --card: #f6f7f9;
+  --accent: #2563eb;
+  --accent-fg: #ffffff;
+  --danger: #c0262d;
+  --ok: #16803c;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111317;
+    --fg: #eceef2;
+    --muted: #9aa1ae;
+    --line: #2a2e36;
+    --card: #1a1d23;
+    --accent: #4f8bff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0 0 10px; }
+p { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+button, .button {
+  font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+  border-radius: 8px; padding: 7px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.danger { color: var(--danger); }
+button:disabled { opacity: 0.55; cursor: default; }
+input, select, textarea {
+  font: inherit; width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 7px 9px;
+}
+label { display: block; margin: 10px 0 4px; font-weight: 600; font-size: 13px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0 0 14px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.list li:first-child { border-top: 0; }
+.list .grow { flex: 1; min-width: 0; }
+.list .url { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status { min-height: 20px; font-size: 13px; }
+.status.error { color: var(--danger); }
+.status.ok { color: var(--ok); }
+.drop {
+  border: 2px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted);
+}
+.drop.over { border-color: var(--accent); color: var(--fg); }
+.hidden { display: none !important; }

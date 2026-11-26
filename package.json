@@ -1,0 +1,28 @@
+{
+  "name": "aktar-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aktar for Chrome, Edge and Firefox: upload images, files and screenshots to your own S3, Cloudflare R2 or Backblaze B2 bucket.",
+  "license": "MIT",
+  "author": "Mert Topuz",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs production",
+    "dev": "node build.mjs",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "pnpm build && pnpm test && node scripts/check-ported.mjs",
+    "check:ported": "node scripts/check-ported.mjs",
+    "test:e2e": "node build.mjs e2e && node e2e/run.ts"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.8",
+    "@types/node": "^24.19.2",
+    "esbuild": "0.28.2",
+    "puppeteer": "^25.18.1",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.4.0"
+  },
+  "packageManager": "pnpm@12.11.2"
+}
