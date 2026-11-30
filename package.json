@@ -15,10 +15,10 @@
     "test:e2e": "node build.mjs e2e && node e2e/run.ts"
   },
   "devDependencies": {
-    "@types/chrome": "^0.3.8",
-    "@types/node": "^24.19.2",
+    "@types/chrome": "^0.3.9",
+    "@types/node": "^24.19.4",
     "esbuild": "0.28.2",
-    "puppeteer": "^25.18.1",
+    "puppeteer": "^25.19.0",
     "typescript": "^7.0.2"
   },
   "dependencies": {
