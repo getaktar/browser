@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { stripLocation } from '../src/core/exif.ts';
+import { MAX_PICTURE_HEIGHT, placeScreen, planFullPage } from '../src/core/fullPage.ts';
 import { DEFAULT_KEY_TEMPLATE, generateObjectKey } from '../src/core/objectKey.ts';
 import { shortCodeFromHash, SHORT_CODE_ALPHABET } from '../src/core/shortKeys.ts';
 import { openTransfer, TransferError } from '../src/core/transfer.ts';
@@ -110,4 +111,32 @@ test('files without location are returned as they are', () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
   assert.equal(stripLocation(png.buffer).removed, false);
   assert.equal(stripLocation(new Uint8Array([1, 2, 3]).buffer).removed, false);
+});
+
+// MARK: Full-page capture
+
+test('a full page is captured one screen at a time, the last screen ending at the bottom', () => {
+  const plan = planFullPage({ viewportHeight: 800, pageHeight: 2000, scale: 2 });
+  assert.deepEqual(plan.stops, [0, 800, 1200]);
+  assert.equal(plan.height, 2000);
+  assert.equal(plan.cut, false);
+});
+
+test('a page no taller than the screen is one screen', () => {
+  assert.deepEqual(planFullPage({ viewportHeight: 800, pageHeight: 600, scale: 1 }).stops, [0]);
+  assert.deepEqual(planFullPage({ viewportHeight: 800, pageHeight: 800, scale: 1 }).stops, [0]);
+});
+
+test('a page taller than a picture can be is cut', () => {
+  const plan = planFullPage({ viewportHeight: 1000, pageHeight: 100_000, scale: 2 });
+  assert.equal(plan.height, MAX_PICTURE_HEIGHT / 2);
+  assert.equal(plan.cut, true);
+  assert.equal(plan.stops.at(-1), plan.height - 1000);
+});
+
+test('each screen goes where the page really scrolled', () => {
+  assert.deepEqual(placeScreen(1200, 1600, 2, 4000), { y: 2400, height: 1600 });
+  // A screen running past the end of a cut picture is trimmed.
+  assert.deepEqual(placeScreen(1500, 1600, 2, 4000), { y: 3000, height: 1000 });
+  assert.equal(placeScreen(2000, 1600, 2, 4000), null);
 });

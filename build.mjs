@@ -25,6 +25,7 @@ const base = {
   optional_host_permissions: ['https://*/*', 'http://*/*'],
   commands: {
     'capture-visible': { suggested_key: { default: 'Alt+Shift+U' }, description: '__MSG_captureCommand__' },
+    'capture-full-page': { suggested_key: { default: 'Alt+Shift+F' }, description: '__MSG_captureFullPageCommand__' },
   },
 };
 

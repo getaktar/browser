@@ -66,4 +66,14 @@ $('capture').addEventListener('click', async () => {
   window.close();
 });
 
+$('capture-full-page').addEventListener('click', async () => {
+  const status = $('status');
+  status.className = 'status';
+  status.textContent = t('Uploading…');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  // The service worker scrolls the tab and uploads; it keeps going after this popup closes.
+  void chrome.runtime.sendMessage({ type: 'capture-full-page', tabId: tab?.id });
+  window.close();
+});
+
 void render();

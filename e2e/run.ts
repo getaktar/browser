@@ -55,6 +55,12 @@ const site = httpServer((request, response) => {
     response.end(Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cf000000030101000a2db4350000000049454e44ae426082', 'hex'));
     return;
   }
+  if (request.url === '/long') {
+    // A page three screens and a half tall, with a fixed header that must show only once.
+    response.writeHead(200, { 'Content-Type': 'text/html' });
+    response.end('<!doctype html><title>Long</title><body style="margin:0"><header style="position:fixed;top:0;height:40px;width:100%;background:#f00"></header><div style="height:2800px;background:linear-gradient(#00f,#0f0)"></div></body>');
+    return;
+  }
   response.writeHead(200, { 'Content-Type': 'text/html' });
   response.end('<!doctype html><title>Page</title><h1 style="font:48px sans-serif">Aktar e2e</h1><img src="/pixel.png">');
 });
@@ -63,7 +69,9 @@ await once(site, 'listening');
 const siteURL = `http://127.0.0.1:${(site.address() as { port: number }).port}/`;
 
 let failed = false;
-const browser = await puppeteer.launch({ headless: true, pipe: true, enableExtensions: [join(root, '.e2e', 'chrome')], args: ['--no-first-run'] });
+// The assertions read English text: --lang sets it on Windows and Linux, AppleLanguages on a Mac set to another language.
+const english = ['--lang=en-US', ...(process.platform === 'darwin' ? ['-AppleLanguages', '(en-US)'] : [])];
+const browser = await puppeteer.launch({ headless: true, pipe: true, enableExtensions: [join(root, '.e2e', 'chrome')], args: ['--no-first-run', ...english] });
 try {
   for (let i = 0; i < 100; i++) {
     if (await fetch(`${endpoint}/minio/health/live`).then((r) => r.ok, () => false)) break;
@@ -131,6 +139,46 @@ try {
     const head = await s3('HEAD', endpoint, new URL(shot.url).pathname);
     assert.equal(head.status, 200);
     assert.equal(head.headers.get('content-type'), 'image/png');
+    await page.close();
+  });
+
+  await check('capturing a full page uploads one tall PNG', async () => {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 800, height: 800, deviceScaleFactor: 1 });
+    await page.goto(`${siteURL}long`);
+    await page.bringToFront();
+    const tabId = await options.evaluate(async (url) => (await chrome.tabs.query({ url })).at(0)?.id, `${siteURL}long`);
+    const before = ((await options.evaluate(async () => (await chrome.storage.local.get('recent')).recent ?? [])) as unknown[]).length;
+    await options.evaluate((id) => chrome.runtime.sendMessage({ type: 'capture-full-page', tabId: id }), tabId);
+    const recent = await options.waitForFunction(
+      async (count) => {
+        const list = ((await chrome.storage.local.get('recent')).recent ?? []) as { url: string }[];
+        return list.length > count ? list[0] : false;
+      },
+      { timeout: 20000, polling: 250 },
+      before,
+    );
+    const shot = (await recent.jsonValue()) as { url: string };
+    const response = await s3('GET', endpoint, new URL(shot.url).pathname);
+    assert.equal(response.status, 200);
+    const png = new Uint8Array(await response.arrayBuffer());
+    const view = new DataView(png.buffer);
+    // IHDR: width at byte 16, height at byte 20.
+    assert.equal(view.getUint32(20), 2800, 'the picture is as tall as the page');
+    // The fixed red header is at the top only: further down, the page's own colours show.
+    const reds = await options.evaluate(async (base64) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      return [10, 820, 1620, 2790].map((y) => {
+        const [r, g, b] = context.getImageData(5, y, 1, 1).data;
+        return r > 200 && g < 50 && b < 50;
+      });
+    }, Buffer.from(png).toString('base64'));
+    assert.deepEqual(reds, [true, false, false, false], 'the fixed header shows once');
+    assert.equal(await page.evaluate(() => scrollY), 0, 'the page scrolls back');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('header')!).visibility), 'visible', 'the header shows again');
     await page.close();
   });
 } catch (error) {

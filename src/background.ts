@@ -1,4 +1,5 @@
 import { copyText } from './clipboard.ts';
+import { CAPTURE_INTERVAL_MS, placeScreen, planFullPage } from './core/fullPage.ts';
 import { t } from './core/i18n.ts';
 import { errorMessage } from './core/types.ts';
 import { setupL10n } from './l10n.ts';
@@ -11,6 +12,7 @@ setupL10n();
 const MENU_IMAGE = 'aktar-image';
 const MENU_LINK = 'aktar-link';
 const MENU_CAPTURE = 'aktar-capture';
+const MENU_FULL_PAGE = 'aktar-capture-full-page';
 
 /** Hosts the extension may read from, kept in memory so a click can decide without waiting (and keep its user gesture). */
 let granted = new Set<string>();
@@ -33,6 +35,7 @@ chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.create({ id: MENU_IMAGE, title: t('Upload Image with Aktar'), contexts: ['image'] });
     chrome.contextMenus.create({ id: MENU_LINK, title: t('Upload Linked File with Aktar'), contexts: ['link'] });
     chrome.contextMenus.create({ id: MENU_CAPTURE, title: t('Capture Visible Area with Aktar'), contexts: ['page', 'frame', 'selection'] });
+    chrome.contextMenus.create({ id: MENU_FULL_PAGE, title: t('Capture Full Page with Aktar'), contexts: ['page', 'frame', 'selection'] });
   });
 });
 
@@ -52,7 +55,7 @@ chrome.notifications.onClicked.addListener((id) => {
   void chrome.notifications.clear(id);
 });
 
-async function finish(work: Promise<Uploaded>, what: string): Promise<Uploaded | null> {
+async function finish(work: Promise<Uploaded & { note?: string }>, what: string): Promise<Uploaded | null> {
   try {
     const uploaded = await work;
     let copied = true;
@@ -63,7 +66,7 @@ async function finish(work: Promise<Uploaded>, what: string): Promise<Uploaded |
     }
     notify(
       copied ? t('{0} is uploaded. The link is on the clipboard.', uploaded.filename) : t('{0} is uploaded.', uploaded.filename),
-      uploaded.url,
+      uploaded.note ? `${uploaded.url}\n${uploaded.note}` : uploaded.url,
       uploaded.url,
     );
     return uploaded;
@@ -148,21 +151,153 @@ async function captureVisible(windowId: number | undefined): Promise<void> {
   );
 }
 
+// MARK: Full-page capture
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** Runs `func` in the tab's top frame (the extension's own isolated world, so its globals stay between calls). */
+async function inPage<A extends unknown[], R>(tabId: number, func: (...args: A) => R | Promise<R>, ...args: A): Promise<Awaited<R>> {
+  const [result] = await chrome.scripting.executeScript({ target: { tabId }, func, args } as unknown as chrome.scripting.ScriptInjection<A, R>);
+  return result?.result as Awaited<R>;
+}
+
+interface PageState {
+  scrollBehavior: string;
+  x: number;
+  y: number;
+  hidden: { el: HTMLElement; value: string; priority: string }[];
+}
+
+/** Notes where the page is and turns off smooth scrolling. Returns its size in CSS pixels. */
+function preparePage(): { viewportHeight: number; pageHeight: number } {
+  const root = document.documentElement;
+  const state: PageState = { scrollBehavior: root.style.scrollBehavior, x: scrollX, y: scrollY, hidden: [] };
+  (globalThis as unknown as { aktarFullPage: PageState }).aktarFullPage = state;
+  root.style.scrollBehavior = 'auto';
+  const pageHeight = Math.max(root.scrollHeight, document.body?.scrollHeight ?? 0);
+  return { viewportHeight: innerHeight, pageHeight };
+}
+
+/** Scrolls to `y` and waits for two frames, so lazy content and sticky headers settle. Returns where it really scrolled. */
+async function scrollPage(y: number): Promise<number> {
+  scrollTo(0, y);
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  return scrollY;
+}
+
+/** Hides fixed and sticky elements after the first screen, so a header doesn't repeat down the picture. */
+function hideFixed(): void {
+  const state = (globalThis as unknown as { aktarFullPage?: PageState }).aktarFullPage;
+  if (!state) return;
+  for (const el of document.body?.querySelectorAll<HTMLElement>('*') ?? []) {
+    const position = getComputedStyle(el).position;
+    if (position !== 'fixed' && position !== 'sticky') continue;
+    state.hidden.push({ el, value: el.style.getPropertyValue('visibility'), priority: el.style.getPropertyPriority('visibility') });
+    el.style.setProperty('visibility', 'hidden', 'important');
+  }
+}
+
+function restorePage(): void {
+  const state = (globalThis as unknown as { aktarFullPage?: PageState }).aktarFullPage;
+  if (!state) return;
+  for (const { el, value, priority } of state.hidden) {
+    if (value) el.style.setProperty('visibility', value, priority);
+    else el.style.removeProperty('visibility');
+  }
+  scrollTo(state.x, state.y);
+  document.documentElement.style.scrollBehavior = state.scrollBehavior;
+  delete (globalThis as unknown as { aktarFullPage?: PageState }).aktarFullPage;
+}
+
+async function screenBitmap(windowId: number): Promise<ImageBitmap> {
+  const dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
+  return createImageBitmap(await (await fetch(dataUrl)).blob());
+}
+
+/** Scrolls the tab one screen at a time and draws the screens into one PNG. */
+async function fullPagePicture(tab: chrome.tabs.Tab): Promise<{ data: Uint8Array; cut: boolean; height: number }> {
+  if (tab.id === undefined) throw new Error(t('Aktar can’t capture this tab.'));
+  const tabId = tab.id;
+  const windowId = tab.windowId;
+  let size: { viewportHeight: number; pageHeight: number };
+  try {
+    size = await inPage(tabId, preparePage);
+  } catch {
+    // Browser pages (settings, the web store) can't be scripted: they can only be captured as they are.
+    throw new Error(t('This page doesn’t allow a full-page capture. Capture the visible area instead.'));
+  }
+  try {
+    let lastCapture = 0;
+    const capture = async () => {
+      await sleep(Math.max(0, lastCapture + CAPTURE_INTERVAL_MS - Date.now()));
+      lastCapture = Date.now();
+      return screenBitmap(windowId);
+    };
+    await inPage(tabId, scrollPage, 0);
+    const first = await capture();
+    const scale = first.height / size.viewportHeight;
+    const plan = planFullPage({ ...size, scale });
+    const pictureHeight = Math.round(plan.height * scale);
+    const canvas = new OffscreenCanvas(first.width, pictureHeight);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error(t('Aktar can’t capture this tab.'));
+    const draw = (bitmap: ImageBitmap, scrolledTo: number) => {
+      const place = placeScreen(scrolledTo, bitmap.height, scale, pictureHeight);
+      if (place) context.drawImage(bitmap, 0, 0, bitmap.width, place.height, 0, place.y, bitmap.width, place.height);
+      bitmap.close();
+    };
+    draw(first, 0);
+    if (plan.stops.length > 1) await inPage(tabId, hideFixed);
+    for (const stop of plan.stops.slice(1)) {
+      const scrolledTo = await inPage(tabId, scrollPage, stop);
+      draw(await capture(), scrolledTo);
+    }
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    return { data: new Uint8Array(await blob.arrayBuffer()), cut: plan.cut, height: pictureHeight };
+  } finally {
+    await inPage(tabId, restorePage).catch(() => undefined);
+  }
+}
+
+async function captureFullPage(tab: chrome.tabs.Tab | undefined): Promise<void> {
+  const name = screenshotName();
+  await finish(
+    (async () => {
+      const target = tab ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+      if (!target) throw new Error(t('Aktar can’t capture this tab.'));
+      const picture = await fullPagePicture(target);
+      const uploaded = await upload(picture.data, name);
+      return picture.cut ? { ...uploaded, note: t('The page is longer than one picture can be, so it ends after {0} pixels.', picture.height) } : uploaded;
+    })(),
+    name,
+  );
+}
+
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId === MENU_IMAGE && info.srcUrl) void uploadResource(info.srcUrl, tab, info.frameId);
   else if (info.menuItemId === MENU_LINK && info.linkUrl) void uploadResource(info.linkUrl, tab, info.frameId);
   else if (info.menuItemId === MENU_CAPTURE) void captureVisible(tab?.windowId);
+  else if (info.menuItemId === MENU_FULL_PAGE) void captureFullPage(tab);
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === 'capture-visible') void captureVisible(tab?.windowId);
+  else if (command === 'capture-full-page') void captureFullPage(tab);
 });
 
 // MARK: Messages from the popup
 
-chrome.runtime.onMessage.addListener((message: { type?: string; windowId?: number }, _sender, reply) => {
+chrome.runtime.onMessage.addListener((message: { type?: string; windowId?: number; tabId?: number }, _sender, reply) => {
   if (message.type === 'capture') {
     void captureVisible(message.windowId).then(() => reply(true));
+    return true;
+  }
+  if (message.type === 'capture-full-page') {
+    void (async () => {
+      const tab = message.tabId === undefined ? undefined : await chrome.tabs.get(message.tabId);
+      await captureFullPage(tab);
+      reply(true);
+    })();
     return true;
   }
   return false;

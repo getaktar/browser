@@ -80,5 +80,10 @@
   "Add a Destination": "Hedef Ekle",
   "Uploads go to": "Yüklemeler şuraya gidiyor",
   "Capture Visible Area": "Görünen Alanı Yakala",
-  "Upload Files…": "Dosya Yükle…"
+  "Upload Files…": "Dosya Yükle…",
+  "Capture Full Page with Aktar": "Sayfanın Tamamını Aktar ile Yakala",
+  "Capture Full Page": "Sayfanın Tamamını Yakala",
+  "Aktar can’t capture this tab.": "Aktar bu sekmeyi yakalayamıyor.",
+  "This page doesn’t allow a full-page capture. Capture the visible area instead.": "Bu sayfa tamamının yakalanmasına izin vermiyor. Bunun yerine görünen alanı yakala.",
+  "The page is longer than one picture can be, so it ends after {0} pixels.": "Sayfa tek bir görselin alabileceğinden uzun, bu yüzden görsel {0} pikselde bitiyor."
 }

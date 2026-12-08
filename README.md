@@ -7,6 +7,7 @@ Upload images, files and screenshots to **your own** S3, Cloudflare R2, Backblaz
 - **Right-click an image** and choose **Upload Image with Aktar**: it goes to your bucket and the link is copied.
 - **Right-click a link** to upload the file it points to.
 - **Capture the visible area** of a tab from the toolbar button, the right-click menu or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>.
+- **Capture the full page** the same way, or with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>: the tab scrolls one screen at a time and the screens become one tall PNG. Fixed headers show once, and the page scrolls back when it's done. Very long pages end at 32 000 pixels (browsers can't make a taller picture), and the notification says so.
 - **Drop, paste or pick files** on the extension's page.
 - **Recent uploads** to copy a link again.
 - **Same naming as the Aktar apps:** path templates, `{short}` codes that never replace another file, UTF-8 text, and location removed from photos.
@@ -22,7 +23,7 @@ Open the extension's options and add a destination:
 
 - **Your bucket's address** (and its public URL), asked for when you add a destination. The extension never asks for every site up front.
 - **An image's site**, asked for the first time you upload an image from it. Options has **Allow All Sites** to skip that question; it's off by default.
-- `activeTab` to capture the tab you're on, `scripting` to read an image through the page when its site isn't allowed, `contextMenus`, `notifications`, `storage`, and on Chrome `offscreen` to copy links (on Firefox, `clipboardWrite`).
+- `activeTab` to capture the tab you're on, `scripting` to read an image through the page when its site isn't allowed and to scroll the page for a full-page capture, `contextMenus`, `notifications`, `storage`, and on Chrome `offscreen` to copy links (on Firefox, `clipboardWrite`).
 
 ## Keys and privacy
 

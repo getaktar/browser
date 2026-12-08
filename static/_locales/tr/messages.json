@@ -1,5 +1,6 @@
 {
   "name": { "message": "Aktar: S3, R2 ve B2'ye yükle" },
   "description": { "message": "Bir görsele sağ tıkla, sayfanın görüntüsünü al ya da dosya bırak; kendi S3, Cloudflare R2 ya da Backblaze B2 bucket'ından link al." },
-  "captureCommand": { "message": "Görünen alanı yakala ve yükle" }
+  "captureCommand": { "message": "Görünen alanı yakala ve yükle" },
+  "captureFullPageCommand": { "message": "Sayfanın tamamını yakala ve yükle" }
 }

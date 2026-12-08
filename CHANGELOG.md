@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Capture the full page of a tab as one tall picture: toolbar, right-click menu or Alt+Shift+F. Fixed headers appear once; pages taller than 32 000 pixels are cut, and the notification says where.
+
 ## 0.1.0
 
 First release.
